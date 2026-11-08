@@ -1,51 +1,63 @@
 package com.collabsync.backend.domain.model;
 
-import com.collabsync.backend.common.enums.NotificationStatus;
-import com.collabsync.backend.common.enums.EventType;
-import jakarta.persistence.*;
-import lombok.*;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
+import com.collabsync.backend.domain.enums.EventType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.util.UUID;
 
-@Getter
-@Setter
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
+/** Written only by the Kafka consumer (see NotificationProjector), using an idempotent insert. */
 @Entity
 @Table(name = "notifications")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Notification {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Integer id;
-
-    private Integer taskId;
-
-    private Integer projectId;
+    private Long id;
 
     @Column(nullable = false)
-    private Integer recipientId;
-
-    private String createdBy;
+    private Long recipientId;
 
     @Column(nullable = false)
-    private String content;
+    private UUID eventId;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private NotificationStatus status;
-
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 40)
     private EventType type;
 
-    @CreationTimestamp
-    @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    private Long projectId;
 
-    @UpdateTimestamp
-    private LocalDateTime updatedAt;
+    private Long taskId;
+
+    private String actorUsername;
+
+    @Column(nullable = false)
+    private String message;
+
+    private Instant readAt;
+
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt;
+
+    public boolean isRead() {
+        return readAt != null;
+    }
+
+    public void markRead(Instant when) {
+        if (readAt == null) {
+            readAt = when;
+        }
+    }
 }

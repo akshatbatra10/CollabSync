@@ -1,67 +1,69 @@
 package com.collabsync.backend.domain.model;
 
-import com.collabsync.backend.common.enums.TaskPriority;
-import com.collabsync.backend.common.enums.TaskStatus;
-import jakarta.persistence.*;
-import lombok.*;
+import com.collabsync.backend.domain.enums.TaskPriority;
+import com.collabsync.backend.domain.enums.TaskStatus;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
+import java.time.LocalDate;
 
 @Entity
 @Table(name = "tasks")
 @Getter
 @Setter
-@AllArgsConstructor
-@NoArgsConstructor
-@Builder
-public class Task {
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Task extends BaseEntity {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Integer id;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "project_id")
+    private Project project;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 200)
     private String title;
 
     private String description;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 20)
     private TaskStatus status;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 10)
     private TaskPriority priority;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "assigned_to_id")
-    private User assignedTo;
+    @JoinColumn(name = "assignee_id")
+    private User assignee;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "project_id", nullable = false)
-    private Project project;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "created_by_id")
+    private User createdBy;
 
-    @Builder.Default
-    @OneToMany(mappedBy = "task", cascade = CascadeType.ALL)
-    private List<Comment> comments = new ArrayList<>();
+    private LocalDate dueDate;
 
     @Column(nullable = false)
-    private String createdBy;
+    private double position;
 
-    @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    /** Optimistic lock: concurrent edits of the same card fail with 409 instead of overwriting. */
+    @Version
+    private long version;
 
-    private LocalDateTime updatedAt;
-
-    @PrePersist
-    protected void onCreate() {
-        this.createdAt = LocalDateTime.now();
-    }
-
-    @PreUpdate
-    protected void onUpdate() {
-        this.updatedAt = LocalDateTime.now();
+    public Task(Project project, String title, User createdBy) {
+        this.project = project;
+        this.title = title;
+        this.createdBy = createdBy;
+        this.status = TaskStatus.TODO;
+        this.priority = TaskPriority.MEDIUM;
     }
 }
