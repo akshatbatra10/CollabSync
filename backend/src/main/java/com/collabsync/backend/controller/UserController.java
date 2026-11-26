@@ -1,18 +1,20 @@
 package com.collabsync.backend.controller;
 
-import com.collabsync.backend.common.dto.user.UserLoginRequestDto;
-import com.collabsync.backend.common.dto.user.UserLoginResponseDto;
-import com.collabsync.backend.common.dto.user.UserResponseDto;
-import com.collabsync.backend.common.dto.user.UserSignupRequestDto;
+import com.collabsync.backend.dto.UserDtos.UserResponse;
+import com.collabsync.backend.dto.UserDtos.UserSummary;
+import com.collabsync.backend.security.AuthUser;
 import com.collabsync.backend.service.UserService;
-import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.authentication.WebAuthenticationDetails;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
+@Tag(name = "Users")
 @RestController
 @RequestMapping("/api/users")
 @RequiredArgsConstructor
@@ -20,25 +22,13 @@ public class UserController {
 
     private final UserService userService;
 
-    @PostMapping("/signup")
-    public ResponseEntity<UserResponseDto> signup(@RequestBody @Valid UserSignupRequestDto request) {
-        UserResponseDto userResponseDto = userService.createUser(request);
-        return ResponseEntity.ok(userResponseDto);
-    }
-
-    @PostMapping("/login")
-    public ResponseEntity<UserLoginResponseDto> login(@RequestBody @Valid UserLoginRequestDto request) {
-        UserLoginResponseDto userLoginResponseDto = userService.loginUser(request);
-        return ResponseEntity.ok(userLoginResponseDto);
-    }
-
     @GetMapping("/me")
-    public String currentUser() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        String username = auth.getName();
-        WebAuthenticationDetails details = (WebAuthenticationDetails) auth.getDetails();
-
-        return "User: " + username + ", IP: " + details.getRemoteAddress();
+    public UserResponse me(@AuthenticationPrincipal AuthUser me) {
+        return userService.me(me.id());
     }
 
+    @GetMapping("/search")
+    public List<UserSummary> search(@RequestParam String q) {
+        return userService.search(q);
+    }
 }

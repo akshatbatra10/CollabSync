@@ -1,22 +1,41 @@
 package com.collabsync.backend.service;
 
-import com.collabsync.backend.common.dto.user.UserLoginRequestDto;
-import com.collabsync.backend.common.dto.user.UserLoginResponseDto;
-import com.collabsync.backend.common.dto.user.UserResponseDto;
-import com.collabsync.backend.common.dto.user.UserSignupRequestDto;
 import com.collabsync.backend.domain.model.User;
+import com.collabsync.backend.dto.UserDtos.UserResponse;
+import com.collabsync.backend.dto.UserDtos.UserSummary;
+import com.collabsync.backend.exception.NotFoundException;
+import com.collabsync.backend.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Optional;
+import java.util.List;
 
-public interface UserService {
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class UserService {
 
-    UserResponseDto createUser(UserSignupRequestDto request);
+    private static final int SEARCH_LIMIT = 10;
 
-    Optional<User> findByEmail(String email);
+    private final UserRepository userRepository;
 
-    Optional<User> findByUsername(String username);
+    public User getById(Long id) {
+        return userRepository.findById(id).orElseThrow(() -> new NotFoundException("User not found"));
+    }
 
-    UserLoginResponseDto loginUser(UserLoginRequestDto request);
+    public UserResponse me(Long id) {
+        return UserResponse.from(getById(id));
+    }
 
-    User getCurrentlyLoggedInUser();
+    /** Typeahead for adding project members. Requires 2+ characters to avoid listing every user. */
+    public List<UserSummary> search(String query) {
+        if (query == null || query.trim().length() < 2) {
+            return List.of();
+        }
+        return userRepository.search(query.trim(), PageRequest.of(0, SEARCH_LIMIT)).stream()
+                .map(UserSummary::from)
+                .toList();
+    }
 }

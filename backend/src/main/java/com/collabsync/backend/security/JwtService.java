@@ -1,63 +1,69 @@
 package com.collabsync.backend.security;
 
-import com.collabsync.backend.common.exceptions.InvalidCredentialsException;
-import com.collabsync.backend.config.JwtConfigProperties;
+import com.collabsync.backend.config.AppProperties;
 import com.collabsync.backend.domain.model.User;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.security.Key;
+import javax.crypto.SecretKey;
+import java.time.Clock;
 import java.util.Date;
+import java.util.Optional;
 
+/**
+ * Issues and verifies HS256 tokens. The realtime gateway (Go) verifies the same tokens with the
+ * same shared secret, so the claim names here are a contract: sub = user id, username = handle.
+ */
 @Service
-@RequiredArgsConstructor
 public class JwtService {
 
-    private final JwtConfigProperties jwtConfigProperties;
+    static final String USERNAME_CLAIM = "username";
+    static final String ISSUER = "collabsync";
 
-    public String generateToken(User user) {
+    private final SecretKey key;
+    private final long expirationMs;
+    private final Clock clock;
+
+    public JwtService(AppProperties properties, Clock clock) {
+        this.key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(properties.jwt().secret()));
+        this.expirationMs = properties.jwt().expiration();
+        this.clock = clock;
+    }
+
+    public String issue(User user) {
+        long now = clock.millis();
         return Jwts.builder()
-                .setSubject(user.getUsername())
-                .claim("role", user.getRole().name())
-                .setIssuedAt(new Date(System.currentTimeMillis()))
-                .setExpiration(new Date(System.currentTimeMillis() + jwtConfigProperties.getExpiration()))
-                .signWith(getSignKey(), SignatureAlgorithm.HS256)
+                .issuer(ISSUER)
+                .subject(String.valueOf(user.getId()))
+                .claim(USERNAME_CLAIM, user.getUsername())
+                .issuedAt(new Date(now))
+                .expiration(new Date(now + expirationMs))
+                .signWith(key, Jwts.SIG.HS256)
                 .compact();
     }
 
-    public Key getSignKey() {
-        byte[] keyBytes = Decoders.BASE64.decode(jwtConfigProperties.getSecret());
-        return Keys.hmacShaKeyFor(keyBytes);
+    public long expirationMs() {
+        return expirationMs;
     }
 
-    public String extractUsername(String token) {
+    /** Returns the caller for a valid, unexpired token; empty for anything else. */
+    public Optional<AuthUser> verify(String token) {
         try {
-        return parseClaims(token)
-                .getSubject();
-        } catch (Exception e) {
-            throw new InvalidCredentialsException("Invalid token");
+            Claims claims = Jwts.parser()
+                    .verifyWith(key)
+                    .requireIssuer(ISSUER)
+                    .clock(() -> new Date(clock.millis()))
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+            return Optional.of(new AuthUser(Long.valueOf(claims.getSubject()),
+                    claims.get(USERNAME_CLAIM, String.class)));
+        } catch (JwtException | IllegalArgumentException e) {
+            return Optional.empty();
         }
-    }
-
-    public boolean validateToken(String authToken, String username) {
-        final String extractedUsername = extractUsername(authToken);
-        return extractedUsername.equals(username) && !isTokenExpired(authToken);
-    }
-
-    public boolean isTokenExpired(String token) {
-        return parseClaims(token).getExpiration().before(new Date());
-    }
-
-    public Claims parseClaims(String token) {
-        return Jwts.parserBuilder()
-                .setSigningKey(getSignKey())
-                .build()
-                .parseClaimsJws(token)
-                .getBody();
     }
 }
