@@ -1,16 +1,48 @@
 package com.collabsync.backend.service;
 
-import com.collabsync.backend.common.dto.notification.NotificationResponseDto;
-import com.collabsync.backend.domain.model.Notification;
-import com.collabsync.backend.kafka.model.BaseEvent;
+import com.collabsync.backend.dto.NotificationDtos.NotificationResponse;
+import com.collabsync.backend.dto.NotificationDtos.UnreadCountResponse;
+import com.collabsync.backend.dto.PageResponse;
+import com.collabsync.backend.exception.NotFoundException;
+import com.collabsync.backend.repository.NotificationRepository;
+import com.collabsync.backend.security.AuthUser;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import java.time.Clock;
 
-public interface NotificationService {
+@Service
+@RequiredArgsConstructor
+public class NotificationService {
 
-    void createNotification(BaseEvent<?> event);
+    private final NotificationRepository repository;
+    private final Clock clock;
 
-//    List<NotificationResponseDto> getNotificationsByUserId(Integer userId);
+    @Transactional(readOnly = true)
+    public PageResponse<NotificationResponse> list(AuthUser me, boolean unreadOnly, Pageable pageable) {
+        var page = unreadOnly
+                ? repository.findByRecipientIdAndReadAtIsNull(me.id(), pageable)
+                : repository.findByRecipientId(me.id(), pageable);
+        return PageResponse.of(page, NotificationResponse::from);
+    }
 
-    void markNotificationAsRead(Integer notificationId);
+    @Transactional(readOnly = true)
+    public UnreadCountResponse unreadCount(AuthUser me) {
+        return new UnreadCountResponse(repository.countByRecipientIdAndReadAtIsNull(me.id()));
+    }
+
+    @Transactional
+    public NotificationResponse markRead(AuthUser me, Long id) {
+        var notification = repository.findByIdAndRecipientId(id, me.id())
+                .orElseThrow(() -> new NotFoundException("Notification not found"));
+        notification.markRead(clock.instant());
+        return NotificationResponse.from(notification);
+    }
+
+    @Transactional
+    public int markAllRead(AuthUser me) {
+        return repository.markAllRead(me.id(), clock.instant());
+    }
 }
