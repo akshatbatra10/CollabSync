@@ -1,7 +1,4 @@
 target/
 .idea/
-*.iml
-*.log
 .env
-Dockerfile
-.git/
+*.iml
