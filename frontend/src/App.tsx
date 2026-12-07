@@ -1,46 +1,37 @@
-import React from "react";
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
-
-import Dashboard from "./pages/Dashboard";
-import SignIn from "./pages/AuthPages/SignIn";
-import SignUp from "./pages/AuthPages/SignUp";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import AppLayout from "./layout/AppLayout";
-import Task from "./pages/Task";
+import { GuestRoute, ProtectedRoute } from "./components/routing/ProtectedRoute";
+import { RealtimeProvider } from "./context/RealtimeProvider";
+import SignIn from "./pages/AuthPages/SignIn";
+import SignUp from "./pages/AuthPages/SignUp";
+import ProjectsPage from "./pages/ProjectsPage";
+import BoardPage from "./pages/BoardPage";
+import NotFound from "./pages/OtherPage/NotFound";
 
-const App: React.FC = () => {
+export default function App() {
   return (
-    <Router>
-      <Toaster
-        position="top-center"
-        toastOptions={{
-          duration: 4000,
-          style: {
-            background: "white",
-            color: "#1F2937", // gray-800
-            border: "1px solid #22C55E", // green-500
-            padding: "12px 16px",
-            borderRadius: "10px",
-            boxShadow: "0 4px 6px rgba(0,0,0,0.1)",
-          },
-          success: {
-            iconTheme: {
-              primary: "#22C55E", // green-500
-              secondary: "#ECFDF5", // green-50
-            },
-          },
-        }}
-      />
+    <BrowserRouter>
+      <Toaster position="top-right" toastOptions={{ duration: 4000, className: "text-sm" }} />
       <Routes>
-        <Route element={<AppLayout />}>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/tasks" element={<Task />} />
+        <Route element={<ProtectedRoute />}>
+          <Route
+            element={
+              <RealtimeProvider>
+                <AppLayout />
+              </RealtimeProvider>
+            }
+          >
+            <Route path="/" element={<ProjectsPage />} />
+            <Route path="/projects/:projectId" element={<BoardPage />} />
+          </Route>
         </Route>
-        <Route path="/signin" element={<SignIn />} />
-        <Route path="/signup" element={<SignUp />} />
+        <Route element={<GuestRoute />}>
+          <Route path="/signin" element={<SignIn />} />
+          <Route path="/signup" element={<SignUp />} />
+        </Route>
+        <Route path="*" element={<NotFound />} />
       </Routes>
-    </Router>
+    </BrowserRouter>
   );
-};
-
-export default App;
+}
