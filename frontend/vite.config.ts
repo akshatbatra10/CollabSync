@@ -8,6 +8,10 @@ import svgr from "vite-plugin-svgr";
 export default defineConfig({
   plugins: [react(), tailwindcss(), svgr()],
   server: {
+    // The gateway only accepts WebSocket upgrades from allowed origins, so a silent fallback to
+    // another port would load the board but drop live updates. Fail fast instead.
+    port: 5173,
+    strictPort: true,
     proxy: {
       "/api": "http://localhost:8080",
       "/ws": { target: "ws://localhost:8081", ws: true },
